@@ -59,7 +59,7 @@ table.rank td.mv.down{color:var(--red)}
 /* ============ 設定（config.json）と問題（items.enc.json＝合言葉で復号） ============ */
 let CFG = {round:"",limitMin:10,closed:false,showKey:false,form:{postUrl:"",entryName:"",entryData:""}};
 let ITEMS = null;
-const BUILD = "1203 第5回 事実で話す v1（提出後に順位）";
+const BUILD = "1203 第5回 事実で話す v2（提出後に採点・模範解答・順位）";
 /* 管理者（config.json の adminNames）が受験した場合はテスト受験＝順位に入れず、スプシの別タブに保存される */
 const isAdminName = n => { const v=String(n||"").normalize("NFKC").toLowerCase().replace(/[\s　（）()]/g,""); return !!v && (CFG.adminNames||[]).some(a=>String(a).normalize("NFKC").toLowerCase().replace(/[\s　（）()]/g,"")===v); };
 /* 管理者メール（config.json の adminEmails）は何回でも受けられる＝テスト受験（順位に入らない・合格済みチェックもしない） */
@@ -88,7 +88,7 @@ const norm = s => String(s||"").normalize("NFKC").toLowerCase().replace(/[\s　�
 const hit = (input,variants) => { const v=norm(input).replace(/(倍|再生|回)$/,""); return !!v && variants.some(x=>{const n=norm(x); return /^[0-9]+$/.test(n)||n.length<=1 ? v===n : (v===n || v.includes(n));}); };
 function fillRight(q,arr){ arr=arr||[]; if(q.anyOrder){ const used=new Set(); for(const a of arr){ const i=q.blanks.findIndex((b,k)=>!used.has(k)&&hit(a,b)); if(i>=0) used.add(i);} return used.size; } return q.blanks.filter((b,i)=>hit(arr[i],b)).length; }
 const fillOk = (q,arr) => fillRight(q,arr)===q.blanks.length;
-function kwItems(q,text){ const v=norm(text); return q.rubric.map(x=>x.kw&&v&&x.kw.every(g=>g.some(w=>v.includes(norm(w))))?x.p:0); }
+function kwItems(q,text){ const v=norm(text); return q.rubric.map(x=>x.kw&&v&&x.kw.every(g=>g.some(w=>v.includes(norm(w))))&&!(x.ng||[]).some(w=>v.includes(norm(w)))?x.p:0); }
 function gradeRec(rec){ // スプレッドシート側（Apps Script）と同じ採点
   if(rec.fixedSc){ rec.sc=Object.assign({},rec.fixedSc,{pending:false}); rec.essayScores=rec.essayScores||{}; rec.status="確定"; return rec; } // 満点変更前の答案＝換算済みの点で固定
   const sc={ichi:0,sel:0,essay:0,total:0,pending:false}, scores=rec.essayScores||{};
@@ -223,7 +223,7 @@ function aiBlock(q,no,mode,rec){
     box.append(h("div",{class:"ansbox"},h("div",{class:"ans-text"},(rec.essays||{})[q.id]||"（未回答）")));
     const sc=(rec.essayScores||{})[q.id];
     box.append(sc?h("div",{class:"exp"},h("span",{class:"penscore"},`${Math.round(sc.score/rMax(q)*q.pts*10)/10}／${q.pts}点`),h("span",{class:"pencomment"},sc.comment||""),sc.items&&CFG.showKey?h("div",{},q.rubric.map((x,i)=>`${x.t}…${sc.items[i]}/${x.p}`).join("\n")):null):h("div",{class:"exp"},h("span",{class:"pill wait"},"採点中")));
-    if(CFG.showKey) box.append(h("div",{class:"key"},"模範解答："+q.key),h("ul",{class:"rubric"},q.rubric.map(x=>h("li",{},`${x.t}（${x.p}）`)),q.zero?h("li",{},q.zero):null));
+    if(CFG.showKey) box.append(h("div",{class:"key"},"模範解答："+q.key),h("ul",{class:"rubric"},q.rubric.map(x=>h("li",{},`${x.t}（${x.p}）`+(x.ng&&x.ng.length?`　※「${x.ng.join("」「")}」が入ると0点`:""))),q.zero?h("li",{},q.zero):null));
   } else if(q.parts){
     /* 課題／対策のように欄を分ける。保存は essays[q.id] に「【課題】…\n【対策】…」の1本の文として持つ（採点側はそのまま読める） */
     const ep=S.draft.essayParts||(S.draft.essayParts={}), arr=ep[q.id]||(ep[q.id]=q.parts.map(()=>""));
